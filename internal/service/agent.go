@@ -43,6 +43,8 @@ type device struct {
 	serial *serialport.Manager
 	log    *slog.Logger
 	out    chan queued
+
+	lastSend time.Time
 }
 
 type Agent struct {
@@ -158,6 +160,16 @@ func (a *Agent) onGatewayMessage(raw []byte) {
 
 // 串口 -> 网关。运行在串口读 goroutine 里，所以这里只编码并入队，绝不能阻塞在网络上。
 func (a *Agent) onSerialFrame(d *device, frame []byte) {
+
+	 // 仅限制拉力计，每 200ms 最多发送一次
+    if d.cfg.ID == "dev-lali" {
+        now := time.Now()
+        if now.Sub(d.lastSend) < 200*time.Millisecond {
+            return
+        }
+        d.lastSend = now
+    }
+
 	msg := protocol.Message{
 		ID:        d.cfg.ID,
 		Type:      d.cfg.Name,
